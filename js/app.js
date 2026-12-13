@@ -3,6 +3,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { buildBiblioBot } from './robot.js';
 
 /* ==========================================================================
    DATOS OFICIALES (FUENTE DE VERDAD: SPEC.md)
@@ -50,8 +51,6 @@ const PARTS = [
   {
     id: 1,
     name: 'Sensor LiDAR 2D',
-    hx: 0,
-    hy: 0.975,
     dir: 'front',
     preferSide: 'left',
     func: 'Mapeo del entorno (SLAM) y detección de obstáculos en 360° para navegar entre estanterías',
@@ -61,8 +60,6 @@ const PARTS = [
   {
     id: 2,
     name: 'Cámara RGB',
-    hx: 0,
-    hy: 0.93,
     dir: 'front',
     preferSide: 'right',
     func: 'Apoyo visual a la navegación y detección de personas y obstáculos; sin reconocimiento facial ni almacenamiento de video',
@@ -72,8 +69,6 @@ const PARTS = [
   {
     id: 3,
     name: 'Micrófonos direccionales',
-    hx: 0.2,
-    hy: 0.93,
     dir: 'front',
     preferSide: 'right',
     func: 'Captan las consultas por voz para el procesamiento de lenguaje natural',
@@ -83,8 +78,6 @@ const PARTS = [
   {
     id: 4,
     name: 'Pantalla táctil (interfaz de usuario)',
-    hx: 0,
-    hy: 0.82,
     dir: 'front',
     preferSide: 'left',
     func: 'Interfaz para buscar libros, solicitar préstamos, consultar y ver recomendaciones',
@@ -94,8 +87,6 @@ const PARTS = [
   {
     id: 5,
     name: 'Altavoces integrados',
-    hx: -0.2,
-    hy: 0.93,
     dir: 'front',
     preferSide: 'left',
     func: 'Respuestas por voz y avisos audibles',
@@ -105,8 +96,6 @@ const PARTS = [
   {
     id: 6,
     name: 'Escáner QR / código de barras',
-    hx: 0,
-    hy: 0.675,
     dir: 'front',
     preferSide: 'right',
     func: 'Lee el carné institucional y la etiqueta del libro para gestionar el préstamo',
@@ -116,8 +105,6 @@ const PARTS = [
   {
     id: 7,
     name: 'Compartimento / bandeja segura',
-    hx: 0,
-    hy: 0.52,
     dir: 'front',
     preferSide: 'left',
     func: 'Traslada y entrega ejemplares solicitados sin riesgo de caída',
@@ -127,8 +114,6 @@ const PARTS = [
   {
     id: 8,
     name: 'Antenas RFID (lectura y seguridad)',
-    hx: 0.33,
-    hy: 0.52,
     dir: 'front',
     preferSide: 'right',
     func: 'Leen las etiquetas RFID de los libros y verifican el estado del ejemplar',
@@ -138,8 +123,6 @@ const PARTS = [
   {
     id: 9,
     name: 'Carcasa / cuerpo principal',
-    hx: -0.25,
-    hy: 0.34,
     dir: 'front',
     preferSide: 'left',
     func: 'Protege los componentes internos; diseño vertical con bordes redondeados',
@@ -149,8 +132,6 @@ const PARTS = [
   {
     id: 10,
     name: 'Sensores ultrasónicos e infrarrojos',
-    hx: 0.3,
-    hy: 0.15,
     dir: 'front',
     preferSide: 'right',
     func: 'Detección de proximidad alrededor de la base para evitar colisiones',
@@ -160,8 +141,6 @@ const PARTS = [
   {
     id: 11,
     name: 'Sensores de detección de desniveles',
-    hx: 0,
-    hy: 0.045,
     dir: 'front',
     preferSide: 'right',
     func: 'Detectan escalones o bordes para evitar caídas del robot',
@@ -171,8 +150,6 @@ const PARTS = [
   {
     id: 12,
     name: 'Base motriz con tracción diferencial',
-    hx: -0.32,
-    hy: 0.12,
     dir: 'front',
     preferSide: 'left',
     func: 'Desplazamiento estable y silencioso con bajo centro de gravedad',
@@ -182,8 +159,6 @@ const PARTS = [
   {
     id: 13,
     name: 'Unidad de cómputo y conectividad',
-    hx: 0,
-    hy: 0.62,
     dir: 'inside',
     preferSide: 'left',
     func: 'Ejecuta PLN, recomendaciones, SLAM y la API con el sistema de gestión bibliotecaria por red local segura',
@@ -193,8 +168,6 @@ const PARTS = [
   {
     id: 14,
     name: 'Batería y sistema de energía',
-    hx: 0,
-    hy: 0.15,
     dir: 'inside',
     preferSide: 'right',
     func: 'Alimenta el robot durante la jornada; protección de carga',
@@ -204,8 +177,6 @@ const PARTS = [
   {
     id: 15,
     name: 'Botón de parada de emergencia',
-    hx: 0,
-    hy: 0.75,
     dir: 'back',
     preferSide: 'right',
     func: 'Detiene de inmediato el robot (supervisión humana)',
@@ -228,7 +199,7 @@ const TARGET_HEIGHT = 1.35;
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
 /* ==========================================================================
-   REFERENCIAS DOM
+   REFERENCIAS DOM E INSERCIÓN DE BOTONES EN EL DOCK
    ========================================================================== */
 
 const stageEl = document.getElementById('visor-portada');
@@ -247,6 +218,67 @@ const btnEtiquetas = document.getElementById('btn-etiquetas');
 const btnInterior = document.getElementById('btn-interior');
 const btnGiro = document.getElementById('btn-giro');
 const btnFullscreen = document.getElementById('btn-fullscreen');
+
+function createDockButton({ id, label, ariaLabel, paths }) {
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  btn.id = id;
+  btn.className = 'dock-btn';
+  btn.setAttribute('aria-pressed', 'false');
+  btn.setAttribute('aria-label', ariaLabel);
+
+  const svg = document.createElementNS(SVG_NS, 'svg');
+  svg.setAttribute('viewBox', '0 0 24 24');
+  svg.setAttribute('width', '17');
+  svg.setAttribute('height', '17');
+  svg.setAttribute('fill', 'none');
+  svg.setAttribute('stroke', 'currentColor');
+  svg.setAttribute('stroke-width', '1.8');
+  svg.setAttribute('stroke-linecap', 'round');
+  svg.setAttribute('stroke-linejoin', 'round');
+  svg.setAttribute('aria-hidden', 'true');
+
+  for (const d of paths) {
+    const p = document.createElementNS(SVG_NS, 'path');
+    p.setAttribute('d', d);
+    svg.appendChild(p);
+  }
+
+  const span = document.createElement('span');
+  span.textContent = label;
+
+  btn.appendChild(svg);
+  btn.appendChild(span);
+  return btn;
+}
+
+const inspectionGroupEl = btnInterior ? btnInterior.parentElement : null;
+
+const btnExplotar = createDockButton({
+  id: 'btn-explotar',
+  label: 'Explotar',
+  ariaLabel: 'Activar o desactivar vista explotada',
+  paths: [
+    'M9 9h6v6H9z',
+    'M12 3v3M12 18v3M3 12h3M18 12h3',
+    'M10 5l2-2 2 2M10 19l2 2 2-2M5 10l-2 2 2 2M19 10l2 2-2 2',
+  ],
+});
+
+const btnOriginal = createDockButton({
+  id: 'btn-modelo-original',
+  label: 'Modelo original',
+  ariaLabel: 'Alternar entre modelo reconstruido y modelo original del equipo',
+  paths: [
+    'M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3z',
+    'M4 7.5l8 4.5 8-4.5M12 12v9',
+  ],
+});
+
+if (inspectionGroupEl) {
+  inspectionGroupEl.insertBefore(btnExplotar, btnGiro || null);
+  inspectionGroupEl.insertBefore(btnOriginal, btnFullscreen || null);
+}
 
 const fnBannerEl = document.getElementById('function-banner');
 const fnBannerCodeEl = document.getElementById('function-banner-code');
@@ -274,9 +306,11 @@ const fichaNextBtn = document.getElementById('ficha-next');
 const state = {
   ready: false,
   currentView: 'perspectiva',
-  labelsVisible: true,
+  labelsVisible: false, // etiquetas apagadas al entrar: el usuario las activa desde el dock
   interiorEnabled: false,
   autoRotate: false,
+  exploded: false,
+  activeModel: 'reconstruido',
   selectedPartId: null,
   hoveredPartId: null,
   activeFunction: null,
@@ -292,7 +326,7 @@ const renderer = new THREE.WebGLRenderer({
   alpha: true,
   powerPreference: 'high-performance',
 });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -324,7 +358,7 @@ scene.environment = envTexture;
 scene.environmentIntensity = 0.72;
 pmremGenerator.dispose();
 
-// Luces de estudio editorial (cálida principal + contraluz cian + relleno ámbar)
+// Luces de estudio editorial (una sola luz con sombras para máximo rendimiento)
 const hemiLight = new THREE.HemisphereLight(0xf6f1e7, 0x101d36, 0.45);
 scene.add(hemiLight);
 
@@ -350,7 +384,7 @@ const warmFill = new THREE.DirectionalLight(0xf1be66, 0.35);
 warmFill.position.set(2.2, 0.9, -1.9);
 scene.add(warmFill);
 
-// Sombras de contacto en el piso (textura radial suave + ShadowMaterial real + aro técnico)
+// Sombras de contacto en el piso
 function createContactShadowTexture() {
   const size = 256;
   const c = document.createElement('canvas');
@@ -390,7 +424,6 @@ shadowReceiver.position.y = 0.002;
 shadowReceiver.receiveShadow = true;
 scene.add(shadowReceiver);
 
-// Aro arquitectónico fino sobre el piso
 const floorRing = new THREE.Mesh(
   new THREE.RingGeometry(0.49, 0.498, 72),
   new THREE.MeshBasicMaterial({
@@ -406,31 +439,27 @@ floorRing.position.y = 0.003;
 scene.add(floorRing);
 
 /* ==========================================================================
-   MATERIAL DE LA CARCASA, INTERIORES, BOTÓN 15 Y HALO PULSANTE
+   MODELO PROCEDURAL RECONSTRUIDO, MODELO ORIGINAL BAJO DEMANDA Y HALO
    ========================================================================== */
 
-const shellMaterial = new THREE.MeshPhysicalMaterial({
+let reconstructedRoot = null;
+let robotParts = new Map();
+const partBasePositions = new Map();
+const restAnchors = new Map();
+const anchors = new Map(); // id -> { point: Vector3, normal: Vector3 }
+const shellMaterials = new Map(); // material -> { transparent, opacity, depthWrite }
+
+let originalRoot = null;
+let originalLoadPromise = null;
+const originalCeramicMat = new THREE.MeshPhysicalMaterial({
   color: 0xf2f4f7,
   roughness: 0.45,
   metalness: 0.02,
   clearcoat: 0.3,
   clearcoatRoughness: 0.22,
-  transparent: false,
-  opacity: 1,
 });
 
-const shellMeshes = [];
-const anchors = new Map(); // id -> { point: Vector3, normal: Vector3 }
-let robotRoot = null;
-let robotBox = new THREE.Box3();
-let robotCenter = new THREE.Vector3(0, 0.675, 0);
-
-const interiorGroup = new THREE.Group();
-interiorGroup.visible = false;
-scene.add(interiorGroup);
-
-const emergencyButtonGroup = new THREE.Group();
-scene.add(emergencyButtonGroup);
+const robotCenter = new THREE.Vector3(0, 0.675, 0);
 
 // Halo / anillo pulsante en el ancla de la pieza seleccionada
 const haloGroup = new THREE.Group();
@@ -477,215 +506,63 @@ haloGroup.add(haloCoreDot);
 
 scene.add(haloGroup);
 
-/* ==========================================================================
-   CONSTRUCCIÓN DE ANCLAS (RAYCASTER), VOLÚMENES INTERNOS Y BOTÓN 15
-   ========================================================================== */
+function registerShellMaterials(rootGroup) {
+  shellMaterials.clear();
+  rootGroup.traverse((obj) => {
+    if (!obj.isMesh || !obj.userData.isShell) return;
+    const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+    for (const mat of mats) {
+      if (mat && !shellMaterials.has(mat)) {
+        shellMaterials.set(mat, {
+          transparent: mat.transparent,
+          opacity: mat.opacity,
+          depthWrite: mat.depthWrite,
+        });
+      }
+    }
+  });
+}
 
-const anchorRaycaster = new THREE.Raycaster();
+function syncAnchorsFromParts() {
+  for (const [id, partGroup] of robotParts) {
+    const rest = restAnchors.get(id);
+    const basePos = partBasePositions.get(id);
+    const anchor = anchors.get(id);
+    if (!rest || !basePos || !anchor) continue;
 
-function computeSurfaceAnchor(part, box, size, center) {
-  const baseX = center.x + part.hx * size.x;
-  const baseY = box.min.y + part.hy * size.y;
-
-  if (part.dir === 'inside') {
-    return {
-      point: new THREE.Vector3(baseX, baseY, center.z),
-      normal: new THREE.Vector3(0, 0, 1),
-    };
+    anchor.point.set(
+      rest.point.x + (partGroup.position.x - basePos.x),
+      rest.point.y + (partGroup.position.y - basePos.y),
+      rest.point.z + (partGroup.position.z - basePos.z)
+    );
+    anchor.normal.copy(rest.normal);
   }
 
-  const isBack = part.dir === 'back';
-  const startZ = isBack ? box.min.z - 1.2 : box.max.z + 1.2;
-  const rayDir = new THREE.Vector3(0, 0, isBack ? 1 : -1);
-
-  // Pequeña búsqueda de respaldo si el rayo exacto roza el borde curvo de la malla
-  const attempts = [
-    [1.0, 0],
-    [0.9, 0],
-    [0.8, 0],
-    [1.0, -0.015],
-    [1.0, 0.015],
-    [0.7, -0.015],
-    [0.7, 0.015],
-    [0.5, 0],
-  ];
-
-  for (const [hxScale, hyDelta] of attempts) {
-    const x = center.x + part.hx * hxScale * size.x;
-    const y = THREE.MathUtils.clamp(box.min.y + (part.hy + hyDelta) * size.y, box.min.y + 0.01, box.max.y - 0.005);
-    anchorRaycaster.set(new THREE.Vector3(x, y, startZ), rayDir);
-    const hits = anchorRaycaster.intersectObjects(shellMeshes, false);
-    if (hits.length > 0) {
-      const hit = hits[0];
-      const normal = hit.face
-        ? hit.face.normal.clone().transformDirection(hit.object.matrixWorld).normalize()
-        : new THREE.Vector3(0, 0, isBack ? -1 : 1);
-      return { point: hit.point.clone(), normal };
+  if (state.selectedPartId !== null && state.activeModel === 'reconstruido') {
+    const activeAnchor = anchors.get(state.selectedPartId);
+    if (activeAnchor) {
+      haloGroup.position.copy(activeAnchor.point);
     }
   }
-
-  return {
-    point: new THREE.Vector3(baseX, baseY, isBack ? box.min.z : box.max.z),
-    normal: new THREE.Vector3(0, 0, isBack ? -1 : 1),
-  };
 }
 
-function buildInternalVolumes() {
-  interiorGroup.clear();
+function applyExplodePositionsImmediate() {
+  for (const [id, partGroup] of robotParts) {
+    const basePos = partBasePositions.get(id);
+    const explodeVec = partGroup.userData.explode;
+    if (!basePos || !explodeVec) continue;
 
-  const anchor13 = anchors.get(13);
-  const anchor14 = anchors.get(14);
-  if (!anchor13 || !anchor14) return;
-
-  // Pieza 13: Caja de cómputo y conectividad
-  const computeGroup = new THREE.Group();
-  computeGroup.position.copy(anchor13.point);
-
-  const computeGeo = new THREE.BoxGeometry(0.18, 0.14, 0.14);
-  const computeMat = new THREE.MeshStandardMaterial({
-    color: 0x1a3154,
-    roughness: 0.35,
-    metalness: 0.45,
-    emissive: 0x0a2538,
-    emissiveIntensity: 0.5,
-  });
-  const computeMesh = new THREE.Mesh(computeGeo, computeMat);
-  computeMesh.userData.partId = 13;
-  computeGroup.add(computeMesh);
-
-  const computeEdges = new THREE.LineSegments(
-    new THREE.EdgesGeometry(computeGeo),
-    new THREE.LineBasicMaterial({ color: 0x1fb5c9 })
-  );
-  computeGroup.add(computeEdges);
-
-  const ledStrip = new THREE.Mesh(
-    new THREE.BoxGeometry(0.12, 0.014, 0.008),
-    new THREE.MeshBasicMaterial({ color: 0x1fb5c9 })
-  );
-  ledStrip.position.set(0, 0.035, 0.072);
-  ledStrip.userData.partId = 13;
-  computeGroup.add(ledStrip);
-
-  interiorGroup.add(computeGroup);
-
-  // Pieza 14: Batería y sistema de energía
-  const batteryGroup = new THREE.Group();
-  batteryGroup.position.copy(anchor14.point);
-
-  const batteryGeo = new THREE.BoxGeometry(0.24, 0.125, 0.19);
-  const batteryMat = new THREE.MeshStandardMaterial({
-    color: 0x222938,
-    roughness: 0.42,
-    metalness: 0.38,
-    emissive: 0x261a08,
-    emissiveIntensity: 0.35,
-  });
-  const batteryMesh = new THREE.Mesh(batteryGeo, batteryMat);
-  batteryMesh.userData.partId = 14;
-  batteryGroup.add(batteryMesh);
-
-  const batteryEdges = new THREE.LineSegments(
-    new THREE.EdgesGeometry(batteryGeo),
-    new THREE.LineBasicMaterial({ color: 0xe0a33a })
-  );
-  batteryGroup.add(batteryEdges);
-
-  const bmsBand = new THREE.Mesh(
-    new THREE.BoxGeometry(0.244, 0.022, 0.194),
-    new THREE.MeshStandardMaterial({
-      color: 0xe0a33a,
-      roughness: 0.35,
-      metalness: 0.25,
-      emissive: 0x704809,
-      emissiveIntensity: 0.4,
-    })
-  );
-  bmsBand.position.y = 0.03;
-  bmsBand.userData.partId = 14;
-  batteryGroup.add(bmsBand);
-
-  interiorGroup.add(batteryGroup);
-
-  // Ducto vertical de conexión entre energía (14) y cómputo (13)
-  const dist = anchor13.point.y - anchor14.point.y;
-  if (dist > 0.1) {
-    const conduit = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.012, 0.012, dist, 12),
-      new THREE.MeshStandardMaterial({
-        color: 0x2c4a6e,
-        roughness: 0.5,
-        metalness: 0.4,
-      })
-    );
-    conduit.position.set(
-      (anchor13.point.x + anchor14.point.x) / 2,
-      (anchor13.point.y + anchor14.point.y) / 2,
-      (anchor13.point.z + anchor14.point.z) / 2
-    );
-    interiorGroup.add(conduit);
+    if (state.exploded) {
+      partGroup.position.copy(basePos).add(explodeVec);
+    } else {
+      partGroup.position.copy(basePos);
+    }
   }
-}
-
-function buildEmergencyButton() {
-  emergencyButtonGroup.clear();
-
-  const anchor15 = anchors.get(15);
-  if (!anchor15) return;
-
-  const btnRoot = new THREE.Group();
-  btnRoot.position.copy(anchor15.point);
-
-  // Alinear el eje +Y local hacia afuera de la parte posterior (-Z)
-  const outDir = new THREE.Vector3(0, 0, -1);
-  btnRoot.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), outDir);
-
-  // Base amarilla de seguridad
-  const collar = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.032, 0.036, 0.014, 28),
-    new THREE.MeshStandardMaterial({
-      color: 0xe0a33a,
-      roughness: 0.38,
-      metalness: 0.1,
-    })
-  );
-  collar.position.y = 0.002;
-  collar.userData.partId = 15;
-  btnRoot.add(collar);
-
-  // Vástago
-  const stem = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.014, 0.014, 0.014, 20),
-    new THREE.MeshStandardMaterial({ color: 0x1d2433, roughness: 0.5 })
-  );
-  stem.position.y = 0.014;
-  stem.userData.partId = 15;
-  btnRoot.add(stem);
-
-  // Pulsador tipo hongo rojo
-  const cap = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.026, 0.022, 0.018, 28),
-    new THREE.MeshPhysicalMaterial({
-      color: 0xd92626,
-      roughness: 0.26,
-      metalness: 0.05,
-      clearcoat: 0.5,
-      emissive: 0x3b0505,
-      emissiveIntensity: 0.35,
-    })
-  );
-  cap.position.y = 0.025;
-  cap.userData.partId = 15;
-  btnRoot.add(cap);
-
-  // Ajustar el ancla de la pieza 15 a la cara externa del botón rojo
-  anchor15.point.addScaledVector(outDir, 0.028);
-
-  emergencyButtonGroup.add(btnRoot);
+  syncAnchorsFromParts();
 }
 
 /* ==========================================================================
-   ETIQUETAS TÉCNICAS (DOM + SVG) Y PRUEBA DE OCLUSIÓN
+   ETIQUETAS TÉCNICAS (DOM + SVG) Y OCLUSIÓN BARATA POR NORMAL
    ========================================================================== */
 
 const labelItems = new Map(); // id -> { part, btn, svgGroup, polyline, dot }
@@ -698,7 +575,6 @@ function initLabelElements() {
   for (const part of PARTS) {
     const isInternal = part.dir === 'inside';
 
-    // Botón tarjeta de etiqueta
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.className = 'part-label is-hidden' + (isInternal ? ' part-label--internal' : '');
@@ -747,7 +623,6 @@ function initLabelElements() {
 
     labelsLayerEl.appendChild(btn);
 
-    // Grupo SVG con línea guía y punto ancla
     const g = document.createElementNS(SVG_NS, 'g');
     g.setAttribute('class', 'leader-group is-hidden');
 
@@ -792,27 +667,19 @@ function syncLabelStates() {
   }
 }
 
-// Vectores temporales reutilizados cada cuadro
 const tmpProj = new THREE.Vector3();
 const tmpCenterProj = new THREE.Vector3();
 const tmpRayDir = new THREE.Vector3();
-const occlusionRaycaster = new THREE.Raycaster();
 
 function isAnchorOccluded(part, anchorPoint) {
   // Componentes internos (13 y 14) siempre se muestran con borde punteado
   if (part.dir === 'inside') return false;
-
-  tmpRayDir.copy(anchorPoint).sub(camera.position);
-  const distToAnchor = tmpRayDir.length();
-  if (distToAnchor < 0.001) return false;
-  tmpRayDir.divideScalar(distToAnchor);
-
-  occlusionRaycaster.set(camera.position, tmpRayDir);
-  occlusionRaycaster.near = 0.05;
-  occlusionRaycaster.far = Math.max(0.06, distToAnchor - 0.035);
-
-  const hits = occlusionRaycaster.intersectObjects(shellMeshes, false);
-  return hits.length > 0;
+  // Prueba barata sin raycast: el ancla es visible si su normal mira hacia la cámara.
+  const a = anchors.get(part.id);
+  const n = a && a.normal ? a.normal : null;
+  if (!n) return false;
+  tmpRayDir.copy(camera.position).sub(anchorPoint).normalize();
+  return n.dot(tmpRayDir) < -0.08;
 }
 
 function distributeColumn(entries, minY, maxY, gap) {
@@ -826,7 +693,6 @@ function distributeColumn(entries, minY, maxY, gap) {
       ? Math.min(gap, Math.max(2, (available - totalCardsH) / (entries.length - 1)))
       : 0;
 
-  // Pasada 1: de arriba hacia abajo evitando encimes
   for (let i = 0; i < entries.length; i++) {
     const desiredTop = entries[i].ay - entries[i].h / 2;
     if (i === 0) {
@@ -837,7 +703,6 @@ function distributeColumn(entries, minY, maxY, gap) {
     }
   }
 
-  // Pasada 2: ajustar dentro del límite inferior
   const last = entries[entries.length - 1];
   if (last.y + last.h > maxY) {
     last.y = maxY - last.h;
@@ -849,7 +714,6 @@ function distributeColumn(entries, minY, maxY, gap) {
     }
   }
 
-  // Salvaguarda superior
   if (entries[0].y < minY) {
     entries[0].y = minY;
     for (let i = 1; i < entries.length; i++) {
@@ -870,7 +734,7 @@ function updateLabels() {
 
   const isMobile = width < 768;
 
-  if (!state.labelsVisible) {
+  if (!state.labelsVisible || state.activeModel !== 'reconstruido') {
     for (const item of labelItems.values()) {
       item.btn.classList.add('is-hidden');
       item.svgGroup.classList.add('is-hidden');
@@ -878,7 +742,6 @@ function updateLabels() {
     return;
   }
 
-  // Proyectar centro del robot para decidir columna izquierda / derecha
   tmpCenterProj.copy(robotCenter).project(camera);
   const robotScreenX = (tmpCenterProj.x * 0.5 + 0.5) * width;
 
@@ -891,14 +754,12 @@ function updateLabels() {
     const anchor = anchors.get(part.id);
     if (!item || !anchor) continue;
 
-    // Filtro por función activa
     if (state.activeFunction && !part.functions.includes(state.activeFunction)) {
       item.btn.classList.add('is-hidden');
       item.svgGroup.classList.add('is-hidden');
       continue;
     }
 
-    // Proyectar ancla 3D a pantalla
     tmpProj.copy(anchor.point).project(camera);
     const inFront = tmpProj.z >= -1 && tmpProj.z <= 1;
     const ax = (tmpProj.x * 0.5 + 0.5) * width;
@@ -937,7 +798,6 @@ function updateLabels() {
   }
 
   if (isMobile) {
-    // Separación ligera entre pines numéricos en móvil
     const minDist = 28;
     for (let iter = 0; iter < 3; iter++) {
       for (let i = 0; i < mobilePins.length; i++) {
@@ -967,11 +827,10 @@ function updateLabels() {
     return;
   }
 
-  // Escritorio: columnas izquierda y derecha con líneas guía SVG
   const cardWidth = width <= 900 ? 196 : 236;
   const sideMargin = width >= 1200 ? 28 : 16;
   const topMargin = state.activeFunction ? 118 : 82;
-  const leftBottomLimit = Math.max(topMargin + 160, height - 190);
+  const leftBottomLimit = Math.max(topMargin + 160, height - 270);
   const rightBottomLimit = Math.max(topMargin + 160, height - 110);
 
   distributeColumn(leftCol, topMargin, leftBottomLimit, 7);
@@ -1029,7 +888,6 @@ function setView(name) {
     btn.setAttribute('aria-pressed', String(active));
   }
 
-  // Ajustar ligeramente distancia en pantallas muy angostas
   const aspect = stageEl.clientWidth / Math.max(1, stageEl.clientHeight);
   const distFactor = aspect < 0.72 ? 1.18 : 1.0;
 
@@ -1070,14 +928,24 @@ function setInterior(bool) {
   btnInterior.classList.toggle('is-active', state.interiorEnabled);
   btnInterior.setAttribute('aria-pressed', String(state.interiorEnabled));
 
-  shellMaterial.transparent = state.interiorEnabled;
-  shellMaterial.opacity = state.interiorEnabled ? 0.25 : 1.0;
-  shellMaterial.depthWrite = !state.interiorEnabled;
-  shellMaterial.needsUpdate = true;
+  for (const [mat, orig] of shellMaterials) {
+    if (state.interiorEnabled) {
+      mat.transparent = true;
+      mat.opacity = 0.25;
+      mat.depthWrite = false;
+    } else {
+      mat.transparent = orig.transparent;
+      mat.opacity = orig.opacity;
+      mat.depthWrite = orig.depthWrite;
+    }
+    mat.needsUpdate = true;
+  }
 
-  interiorGroup.visible = state.interiorEnabled;
+  originalCeramicMat.transparent = state.interiorEnabled;
+  originalCeramicMat.opacity = state.interiorEnabled ? 0.25 : 1.0;
+  originalCeramicMat.depthWrite = !state.interiorEnabled;
+  originalCeramicMat.needsUpdate = true;
 
-  // Actualizar sugerencia en ficha si la pieza seleccionada es interna
   if (state.selectedPartId) {
     const part = PARTS_BY_ID.get(state.selectedPartId);
     if (part && part.dir === 'inside') {
@@ -1093,6 +961,124 @@ function setAutoRotate(bool) {
   controls.autoRotate = state.autoRotate;
   btnGiro.classList.toggle('is-active', state.autoRotate);
   btnGiro.setAttribute('aria-pressed', String(state.autoRotate));
+}
+
+// Aleja o acerca la cámara para que la vista explotada quepa completa
+function zoomForExplode(exploding) {
+  const factor = exploding ? 1.45 : 1 / 1.45;
+  const lift = exploding ? 0.12 : -0.12;
+  const endTarget = controls.target.clone(); endTarget.y += lift;
+  const endPos = endTarget.clone().add(camera.position.clone().sub(controls.target).multiplyScalar(factor));
+  if (window.bb && window.bb.instant) {
+    camTransition = null; camera.position.copy(endPos); controls.target.copy(endTarget); controls.update();
+    return;
+  }
+  camTransition = { startTime: performance.now(), duration: 620, startPos: camera.position.clone(), endPos, startTarget: controls.target.clone(), endTarget };
+}
+
+function setExploded(bool) {
+  const next = Boolean(bool);
+  if (next !== state.exploded) zoomForExplode(next);
+  state.exploded = next;
+  btnExplotar.classList.toggle('is-active', state.exploded);
+  btnExplotar.setAttribute('aria-pressed', String(state.exploded));
+
+  if (window.bb.instant) {
+    applyExplodePositionsImmediate();
+    renderOnce();
+  }
+}
+
+async function ensureOriginalModelLoaded() {
+  if (originalRoot) return originalRoot;
+  if (originalLoadPromise) return originalLoadPromise;
+
+  originalLoadPromise = (async () => {
+    try {
+      if (MeshoptDecoder.ready) {
+        await MeshoptDecoder.ready;
+      }
+      const loader = new GLTFLoader();
+      loader.setMeshoptDecoder(MeshoptDecoder);
+      const gltf = await loader.loadAsync('model/biblio-bot.glb');
+      const loaded = gltf.scene;
+
+      loaded.traverse((child) => {
+        if (child.isMesh) {
+          child.material = originalCeramicMat;
+          child.castShadow = true;
+          child.receiveShadow = true;
+        }
+      });
+
+      loaded.updateMatrixWorld(true);
+      const rawBox = new THREE.Box3().setFromObject(loaded);
+      const rawSize = rawBox.getSize(new THREE.Vector3());
+      const scaleFactor = rawSize.y > 0.001 ? TARGET_HEIGHT / rawSize.y : TARGET_HEIGHT / 1.9;
+      loaded.scale.setScalar(scaleFactor);
+      loaded.updateMatrixWorld(true);
+
+      const scaledBox = new THREE.Box3().setFromObject(loaded);
+      const scaledCenter = scaledBox.getCenter(new THREE.Vector3());
+      loaded.position.x -= scaledCenter.x;
+      loaded.position.z -= scaledCenter.z;
+      loaded.position.y -= scaledBox.min.y;
+      loaded.updateMatrixWorld(true);
+
+      loaded.visible = state.activeModel === 'original';
+      scene.add(loaded);
+      originalRoot = loaded;
+      return originalRoot;
+    } catch {
+      originalLoadPromise = null;
+      return null;
+    }
+  })();
+
+  return originalLoadPromise;
+}
+
+function setModel(name) {
+  const normalized = String(name || '').trim().toLowerCase();
+  const mode = normalized === 'original' ? 'original' : 'reconstruido';
+  state.activeModel = mode;
+
+  const isOriginal = mode === 'original';
+  btnOriginal.classList.toggle('is-active', isOriginal);
+  btnOriginal.setAttribute('aria-pressed', String(isOriginal));
+
+  if (reconstructedRoot) {
+    reconstructedRoot.visible = !isOriginal;
+  }
+
+  if (isOriginal) {
+    haloGroup.visible = false;
+    updateLabels();
+    if (originalRoot) {
+      originalRoot.visible = true;
+      if (window.bb.instant) renderOnce();
+    } else {
+      ensureOriginalModelLoaded().then((loaded) => {
+        if (loaded) {
+          loaded.visible = state.activeModel === 'original';
+          renderOnce();
+        }
+      });
+    }
+  } else {
+    if (originalRoot) {
+      originalRoot.visible = false;
+    }
+    if (state.selectedPartId !== null) {
+      const anchor = anchors.get(state.selectedPartId);
+      if (anchor) {
+        haloGroup.position.copy(anchor.point);
+        haloGroup.visible = true;
+      }
+    }
+    updateLabels();
+    if (window.bb.instant) renderOnce();
+  }
 }
 
 function selectPart(n) {
@@ -1111,7 +1097,6 @@ function selectPart(n) {
 
   state.selectedPartId = part.id;
 
-  // Poblar ficha bibliográfica
   fichaNumEl.textContent = `N.° ${String(part.id).padStart(2, '0')}`;
   fichaNombreEl.textContent = part.name;
   fichaFuncionEl.textContent = part.func;
@@ -1134,11 +1119,12 @@ function selectPart(n) {
 
   fichaEl.hidden = false;
 
-  // Posicionar halo pulsante en el ancla 3D
   const anchor = anchors.get(part.id);
-  if (anchor) {
+  if (anchor && state.activeModel === 'reconstruido') {
     haloGroup.position.copy(anchor.point);
     haloGroup.visible = true;
+  } else {
+    haloGroup.visible = false;
   }
 
   syncLabelStates();
@@ -1166,7 +1152,6 @@ function selectFunction(code) {
     fnBannerEl.classList.toggle('is-safety', normalized === 'S');
     fnBannerEl.hidden = false;
 
-    // Al elegir una función se muestran las etiquetas de sus piezas
     if (!state.labelsVisible) {
       state.labelsVisible = true;
       btnEtiquetas.classList.add('is-active');
@@ -1181,7 +1166,6 @@ function selectFunction(code) {
   if (window.bb.instant) renderOnce();
 }
 
-// Exponer API window.bb
 window.bb = {
   ready: false,
   instant: false,
@@ -1189,6 +1173,8 @@ window.bb = {
   setLabels,
   setInterior,
   setAutoRotate,
+  setExploded,
+  setModel,
   selectPart,
   selectFunction,
 };
@@ -1201,6 +1187,17 @@ const pickRaycaster = new THREE.Raycaster();
 const pointerNDC = new THREE.Vector2();
 let pointerDownInfo = null;
 
+function resolvePartIdFromObject(obj) {
+  let curr = obj;
+  while (curr) {
+    if (curr.userData && curr.userData.partId) {
+      return curr.userData.partId;
+    }
+    curr = curr.parent;
+  }
+  return null;
+}
+
 canvasEl.addEventListener('pointerdown', (ev) => {
   pointerDownInfo = { x: ev.clientX, y: ev.clientY, time: performance.now() };
 });
@@ -1212,55 +1209,39 @@ canvasEl.addEventListener('pointerup', (ev) => {
   pointerDownInfo = null;
 
   if (distMoved > 6 || elapsed > 500) return;
+  if (state.activeModel !== 'reconstruido' || !reconstructedRoot) return;
 
   const rect = canvasEl.getBoundingClientRect();
   pointerNDC.x = ((ev.clientX - rect.left) / rect.width) * 2 - 1;
   pointerNDC.y = -((ev.clientY - rect.top) / rect.height) * 2 + 1;
 
   pickRaycaster.setFromCamera(pointerNDC, camera);
+  const hits = pickRaycaster.intersectObjects(reconstructedRoot.children, true);
 
-  // 1. Verificar botón de parada de emergencia (pieza 15)
-  const btnHits = pickRaycaster.intersectObjects(emergencyButtonGroup.children, true);
-  if (btnHits.length > 0) {
-    selectPart(15);
+  if (hits.length === 0) {
+    if (state.selectedPartId !== null) selectPart(null);
     return;
   }
 
-  // 2. Verificar volúmenes internos si el modo Interior está activo
+  // Con modo Interior activo, priorizar piezas internas (13 y 14) si el rayo las atraviesa
   if (state.interiorEnabled) {
-    const intHits = pickRaycaster.intersectObjects(interiorGroup.children, true);
-    for (const hit of intHits) {
-      if (hit.object.userData.partId) {
-        selectPart(hit.object.userData.partId);
+    for (const hit of hits) {
+      const pid = resolvePartIdFromObject(hit.object);
+      if (pid === 13 || pid === 14) {
+        selectPart(pid);
         return;
       }
     }
   }
 
-  // 3. Verificar clic sobre la carcasa -> seleccionar la pieza con ancla más cercana
-  const shellHits = pickRaycaster.intersectObjects(shellMeshes, false);
-  if (shellHits.length > 0) {
-    const hitPoint = shellHits[0].point;
-    let bestId = null;
-    let bestDist = Infinity;
-
-    for (const part of PARTS) {
-      if (part.dir === 'inside' && !state.interiorEnabled) continue;
-      if (state.activeFunction && !part.functions.includes(state.activeFunction)) continue;
-      const anchor = anchors.get(part.id);
-      if (!anchor) continue;
-      const d = anchor.point.distanceTo(hitPoint);
-      if (d < bestDist) {
-        bestDist = d;
-        bestId = part.id;
-      }
-    }
-
-    if (bestId !== null) {
-      selectPart(bestId);
-    }
-  } else if (state.selectedPartId !== null) {
-    selectPart(null);
+  for (const hit of hits) {
+    const pid = resolvePartIdFromObject(hit.object);
+    if (!pid) continue;
+    const part = PARTS_BY_ID.get(pid);
+    if (!part) continue;
+    if (part.dir === 'inside' && !state.interiorEnabled) continue;
+    selectPart(pid);
+    return;
   }
 });
 
@@ -1287,6 +1268,15 @@ fnBannerClearBtn.addEventListener('click', () => selectFunction(null));
 btnEtiquetas.addEventListener('click', () => setLabels(!state.labelsVisible));
 btnInterior.addEventListener('click', () => setInterior(!state.interiorEnabled));
 btnGiro.addEventListener('click', () => setAutoRotate(!state.autoRotate));
+btnExplotar.addEventListener('click', () => {
+  if (state.activeModel !== 'reconstruido') {
+    setModel('reconstruido');
+  }
+  setExploded(!state.exploded);
+});
+btnOriginal.addEventListener('click', () => {
+  setModel(state.activeModel === 'original' ? 'reconstruido' : 'original');
+});
 
 fichaCloseBtn.addEventListener('click', () => selectPart(null));
 fichaPrevBtn.addEventListener('click', () => {
@@ -1305,7 +1295,6 @@ document.addEventListener('keydown', (ev) => {
   }
 });
 
-// Pantalla completa (Fullscreen API)
 function isFullscreenActive() {
   return Boolean(document.fullscreenElement || document.webkitFullscreenElement);
 }
@@ -1347,10 +1336,12 @@ document.addEventListener('webkitfullscreenchange', () => {
   handleResize();
 });
 
-// Enlaces desde capítulos editoriales al visor 3D
 for (const btn of document.querySelectorAll('[data-select-fn]')) {
   btn.addEventListener('click', () => {
     const code = btn.getAttribute('data-select-fn');
+    if (state.activeModel !== 'reconstruido') {
+      setModel('reconstruido');
+    }
     selectFunction(code);
     stageEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
   });
@@ -1361,6 +1352,9 @@ for (const row of document.querySelectorAll('[data-select-part]')) {
     const id = Number(row.getAttribute('data-select-part'));
     const part = PARTS_BY_ID.get(id);
     if (!part) return;
+    if (state.activeModel !== 'reconstruido') {
+      setModel('reconstruido');
+    }
     if (part.dir === 'inside' && !state.interiorEnabled) {
       setInterior(true);
     }
@@ -1382,7 +1376,6 @@ for (const row of document.querySelectorAll('[data-select-part]')) {
   });
 }
 
-// Índice lateral fijo: resaltar capítulo visible
 const chapterLinks = Array.from(document.querySelectorAll('[data-chapter-link]'));
 const chapterSections = Array.from(document.querySelectorAll('[data-chapter]'));
 
@@ -1443,8 +1436,14 @@ function renderOnce() {
   updateLabels();
 }
 
+const tmpTargetPos = new THREE.Vector3();
+let lastFrameTime = performance.now();
+
 function animate(now) {
   requestAnimationFrame(animate);
+
+  const dt = Math.min(0.05, Math.max(0.001, (now - lastFrameTime) / 1000));
+  lastFrameTime = now;
 
   if (camTransition) {
     const t = Math.min(1, (now - camTransition.startTime) / camTransition.duration);
@@ -1456,9 +1455,39 @@ function animate(now) {
     }
   }
 
+  // Animación suave de vista explotada (lerp hacia base + explode)
+  if (state.activeModel === 'reconstruido' && robotParts.size > 0) {
+    const alpha = 1 - Math.exp(-9 * dt);
+    let anyMoved = false;
+
+    for (const [id, partGroup] of robotParts) {
+      const basePos = partBasePositions.get(id);
+      const explodeVec = partGroup.userData.explode;
+      if (!basePos || !explodeVec) continue;
+
+      tmpTargetPos.copy(basePos);
+      if (state.exploded) {
+        tmpTargetPos.add(explodeVec);
+      }
+
+      const distSq = partGroup.position.distanceToSquared(tmpTargetPos);
+      if (distSq > 1e-7) {
+        if (distSq < 1e-6) {
+          partGroup.position.copy(tmpTargetPos);
+        } else {
+          partGroup.position.lerp(tmpTargetPos, alpha);
+        }
+        anyMoved = true;
+      }
+    }
+
+    if (anyMoved) {
+      syncAnchorsFromParts();
+    }
+  }
+
   controls.update();
 
-  // Animación del halo pulsante en la pieza seleccionada
   if (haloGroup.visible) {
     haloGroup.lookAt(camera.position);
     const pulse = (Math.sin(now * 0.0055) + 1) * 0.5;
@@ -1477,7 +1506,7 @@ function animate(now) {
 }
 
 /* ==========================================================================
-   CARGA DEL MODELO GLB CON MESHOPTDECODER
+   INICIALIZACIÓN CON MODELO PROCEDURAL
    ========================================================================== */
 
 function updateLoaderProgress(percent, statusText) {
@@ -1489,93 +1518,50 @@ function updateLoaderProgress(percent, statusText) {
   }
 }
 
-async function loadModel() {
+function initModel() {
   handleResize();
   initLabelElements();
 
-  if (MeshoptDecoder.ready) {
-    await MeshoptDecoder.ready;
+  updateLoaderProgress(35, 'Construyendo modelo procedural…');
+
+  const built = buildBiblioBot();
+  reconstructedRoot = built.root;
+  robotParts = built.parts;
+
+  scene.add(reconstructedRoot);
+  reconstructedRoot.updateMatrixWorld(true);
+
+  registerShellMaterials(reconstructedRoot);
+
+  anchors.clear();
+  restAnchors.clear();
+  partBasePositions.clear();
+
+  for (const [id, partGroup] of robotParts) {
+    partBasePositions.set(id, partGroup.position.clone());
+    const anchor = partGroup.userData.anchor
+      ? partGroup.userData.anchor.clone()
+      : new THREE.Vector3(0, 0.675, 0);
+    const normal = partGroup.userData.normal
+      ? partGroup.userData.normal.clone().normalize()
+      : new THREE.Vector3(0, 0, 1);
+
+    restAnchors.set(id, { point: anchor.clone(), normal: normal.clone() });
+    anchors.set(id, { point: anchor.clone(), normal: normal.clone() });
   }
 
-  const loader = new GLTFLoader();
-  loader.setMeshoptDecoder(MeshoptDecoder);
+  updateLoaderProgress(90, 'Preparando iluminación y anclajes…');
 
-  loader.load(
-    'model/biblio-bot.glb',
-    (gltf) => {
-      updateLoaderProgress(96, 'Calculando anclajes técnicos…');
+  state.ready = true;
+  window.bb.ready = true;
 
-      robotRoot = gltf.scene;
-      shellMeshes.length = 0;
+  syncLabelStates();
+  setView('perspectiva');
+  renderOnce();
 
-      robotRoot.traverse((child) => {
-        if (child.isMesh) {
-          child.material = shellMaterial;
-          child.castShadow = true;
-          child.receiveShadow = true;
-          shellMeshes.push(child);
-        }
-      });
-
-      // Escalar a 1.35 m exactos y apoyar base en y = 0 centrada en x = 0, z = 0
-      robotRoot.updateMatrixWorld(true);
-      const rawBox = new THREE.Box3().setFromObject(robotRoot);
-      const rawSize = rawBox.getSize(new THREE.Vector3());
-      const scaleFactor = rawSize.y > 0.001 ? TARGET_HEIGHT / rawSize.y : TARGET_HEIGHT / 1.9;
-      robotRoot.scale.setScalar(scaleFactor);
-      robotRoot.updateMatrixWorld(true);
-
-      const scaledBox = new THREE.Box3().setFromObject(robotRoot);
-      const scaledCenter = scaledBox.getCenter(new THREE.Vector3());
-      robotRoot.position.x -= scaledCenter.x;
-      robotRoot.position.z -= scaledCenter.z;
-      robotRoot.position.y -= scaledBox.min.y;
-      robotRoot.updateMatrixWorld(true);
-
-      scene.add(robotRoot);
-
-      // Bounding box final escalado y alineado
-      robotBox = new THREE.Box3().setFromObject(robotRoot);
-      const finalSize = robotBox.getSize(new THREE.Vector3());
-      robotCenter = robotBox.getCenter(new THREE.Vector3());
-
-      // Calcular anclajes de las 15 piezas con Raycaster sobre la malla escalada
-      anchors.clear();
-      for (const part of PARTS) {
-        const anchorData = computeSurfaceAnchor(part, robotBox, finalSize, robotCenter);
-        anchors.set(part.id, anchorData);
-      }
-
-      // Construir volúmenes internos (13 y 14) y botón de emergencia (15)
-      buildInternalVolumes();
-      buildEmergencyButton();
-
-      // Listo para interacción y pruebas
-      state.ready = true;
-      window.bb.ready = true;
-
-      syncLabelStates();
-      setView('perspectiva');
-      renderOnce();
-
-      updateLoaderProgress(100, 'Modelo listo');
-      loaderOverlayEl.classList.add('is-hidden');
-    },
-    (xhr) => {
-      if (xhr.lengthComputable && xhr.total > 0) {
-        const pct = (xhr.loaded / xhr.total) * 92;
-        updateLoaderProgress(pct, 'Descargando modelo 3D…');
-      } else if (xhr.loaded > 0) {
-        const est = Math.min(90, Math.round((1 - Math.exp(-xhr.loaded / 400000)) * 90));
-        updateLoaderProgress(est, 'Descargando modelo 3D…');
-      }
-    },
-    () => {
-      loaderStatusEl.textContent = 'No se pudo cargar el modelo 3D (model/biblio-bot.glb).';
-      loaderPercentEl.textContent = 'Error';
-    }
-  );
+  updateLoaderProgress(100, 'Modelo listo');
+  loaderOverlayEl.classList.add('is-hidden');
 }
 
-loadModel();
+initModel();
 requestAnimationFrame(animate);

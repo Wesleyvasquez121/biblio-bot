@@ -475,9 +475,11 @@ body {
 .part-label-name {
   font-size: 0.74rem;
   font-weight: 500;
-  white-space: nowrap;
+  white-space: normal; /* nombres completos en hasta dos líneas */
   overflow: hidden;
-  text-overflow: ellipsis;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
 }
 
 .part-label-sub {
@@ -1928,3 +1930,6 @@ body {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* Evita que el subtítulo de portada parta "1.35 m" en dos líneas */
+.cover-eyebrow { white-space: nowrap; }
