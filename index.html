@@ -1,0 +1,728 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>BIBLIO-BOT — Prototipo de servicio bibliotecario</title>
+  <meta name="description" content="BIBLIO-BOT: Más libros, más posibilidades. Prototipo de robot de servicio para bibliotecas universitarias, públicas y centros de documentación.">
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%2313213C'/%3E%3Crect x='14' y='12' width='36' height='40' rx='4' fill='%23F6F1E7'/%3E%3Crect x='14' y='12' width='8' height='40' rx='2' fill='%23E0A33A'/%3E%3Ccircle cx='36' cy='28' r='6' fill='%231FB5C9'/%3E%3Cpath d='M28 40h16' stroke='%2313213C' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,600;0,9..144,700;1,9..144,400&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/estilo.css">
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+    }
+  }
+  </script>
+</head>
+<body>
+  <a class="skip-link" href="#contenido-libro">Ir al contenido del informe</a>
+
+  <!-- PORTADA INTERACTIVA: VISOR 3D A ANCHO COMPLETO -->
+  <header id="portada" class="cover-stage" data-chapter="portada">
+    <div id="visor-portada" class="viewer-stage" role="region" aria-label="Visor 3D interactivo del robot BIBLIO-BOT">
+      <canvas id="canvas-3d" class="viewer-canvas" aria-label="Modelo tridimensional interactivo de BIBLIO-BOT"></canvas>
+
+      <!-- Capa SVG para líneas guía de lámina técnica -->
+      <svg id="leader-svg" class="leader-svg" aria-hidden="true"></svg>
+
+      <!-- Capa HTML para tarjetas / pines de piezas -->
+      <div id="labels-layer" class="labels-layer" aria-label="Etiquetas técnicas de componentes"></div>
+
+      <!-- Pestañas de separador de libro (F1–F4, S) -->
+      <nav class="bookmark-tabs" aria-label="Selector de funciones del robot">
+        <button type="button" class="bookmark-tab" data-fn="F1" aria-pressed="false" aria-label="Filtrar piezas de F1: Búsqueda y localización de libros" title="F1 · Búsqueda y localización de libros">
+          <span class="bookmark-code">F1</span>
+          <span class="bookmark-short">Búsqueda</span>
+        </button>
+        <button type="button" class="bookmark-tab" data-fn="F2" aria-pressed="false" aria-label="Filtrar piezas de F2: Recomendación de lecturas según intereses" title="F2 · Recomendación de lecturas según intereses">
+          <span class="bookmark-code">F2</span>
+          <span class="bookmark-short">Lecturas</span>
+        </button>
+        <button type="button" class="bookmark-tab" data-fn="F3" aria-pressed="false" aria-label="Filtrar piezas de F3: Provisión de información académica" title="F3 · Provisión de información académica">
+          <span class="bookmark-code">F3</span>
+          <span class="bookmark-short">Información</span>
+        </button>
+        <button type="button" class="bookmark-tab" data-fn="F4" aria-pressed="false" aria-label="Filtrar piezas de F4: Facilitación del préstamo de materiales" title="F4 · Facilitación del préstamo de materiales">
+          <span class="bookmark-code">F4</span>
+          <span class="bookmark-short">Préstamo</span>
+        </button>
+        <button type="button" class="bookmark-tab bookmark-tab--safety" data-fn="S" aria-pressed="false" aria-label="Filtrar piezas de S: Seguridad y supervisión humana" title="S · Seguridad y supervisión humana">
+          <span class="bookmark-code">S</span>
+          <span class="bookmark-short">Seguridad</span>
+        </button>
+      </nav>
+
+      <!-- Cintillo editorial cuando hay una función filtrada -->
+      <div id="function-banner" class="function-banner" hidden aria-live="polite">
+        <span id="function-banner-code" class="function-banner-code"></span>
+        <div class="function-banner-body">
+          <strong id="function-banner-title" class="function-banner-title"></strong>
+          <span id="function-banner-desc" class="function-banner-desc"></span>
+        </div>
+        <button type="button" id="function-banner-clear" class="function-banner-clear" aria-label="Mostrar todas las piezas">
+          Todas
+        </button>
+      </div>
+
+      <!-- Título y lema superpuestos abajo a la izquierda -->
+      <div class="cover-title-block">
+        <p class="cover-eyebrow">Lámina técnica interactiva · Escala 1.35 m</p>
+        <h1 class="cover-title">BIBLIO-BOT</h1>
+        <p class="cover-motto">«Más libros, más posibilidades.»</p>
+      </div>
+
+      <!-- Ficha bibliográfica flotante (escritorio) / cajón inferior (móvil) -->
+      <aside id="ficha-pieza" class="ficha-card" hidden aria-live="polite" aria-label="Ficha bibliográfica de pieza seleccionada">
+        <div class="ficha-top-rule" aria-hidden="true"></div>
+        <div class="ficha-header">
+          <div class="ficha-catalog-id">
+            <span class="ficha-label-meta">FICHA TÉCNICA</span>
+            <span id="ficha-num" class="ficha-num">N.° 01</span>
+            <span id="ficha-interno-badge" class="ficha-interno-badge" hidden>Componente interno</span>
+          </div>
+          <button type="button" id="ficha-close" class="ficha-close" aria-label="Cerrar ficha de pieza">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+              <path d="M18 6 6 18M6 6l12 12"/>
+            </svg>
+          </button>
+        </div>
+
+        <h2 id="ficha-nombre" class="ficha-title">Nombre de la pieza</h2>
+
+        <dl class="ficha-fields">
+          <div class="ficha-row">
+            <dt>Función en el diseño</dt>
+            <dd id="ficha-funcion"></dd>
+          </div>
+          <div class="ficha-row">
+            <dt>Material / tipo previsto</dt>
+            <dd id="ficha-material"></dd>
+          </div>
+          <div class="ficha-row">
+            <dt>Funciones en que participa</dt>
+            <dd id="ficha-funciones" class="ficha-chips"></dd>
+          </div>
+        </dl>
+
+        <div id="ficha-interior-hint" class="ficha-interior-hint" hidden>
+          <span>Pieza alojada dentro de la carcasa principal.</span>
+          <button type="button" id="ficha-btn-interior" class="ficha-inline-btn">Ver interior</button>
+        </div>
+
+        <div class="ficha-footer">
+          <button type="button" id="ficha-prev" class="ficha-nav-btn" aria-label="Pieza anterior">← Anterior</button>
+          <button type="button" id="ficha-next" class="ficha-nav-btn" aria-label="Pieza siguiente">Siguiente →</button>
+        </div>
+      </aside>
+
+      <!-- Dock flotante inferior centrado -->
+      <div class="viewer-dock" role="toolbar" aria-label="Controles de cámara y visualización del modelo 3D">
+        <div class="dock-group" role="group" aria-label="Vistas predefinidas">
+          <button type="button" class="dock-btn dock-view-btn is-active" data-view="perspectiva" aria-pressed="true" aria-label="Vista en perspectiva">
+            <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M12 3 4 7.5v9L12 21l8-4.5v-9L12 3Z"/>
+              <path d="M12 12 4 7.5M12 12l8-4.5M12 12v9"/>
+            </svg>
+            <span>Perspectiva</span>
+          </button>
+          <button type="button" class="dock-btn dock-view-btn" data-view="frente" aria-pressed="false" aria-label="Vista frontal">
+            <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="6" y="4" width="12" height="16" rx="2"/>
+              <path d="M9 9h6M9 13h6"/>
+            </svg>
+            <span>Frente</span>
+          </button>
+          <button type="button" class="dock-btn dock-view-btn" data-view="perfil" aria-pressed="false" aria-label="Vista de perfil">
+            <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M8 4h6a3 3 0 0 1 3 3v10a3 3 0 0 1-3 3H8V4Z"/>
+              <path d="M17 12h3"/>
+            </svg>
+            <span>Perfil</span>
+          </button>
+          <button type="button" class="dock-btn dock-view-btn" data-view="posterior" aria-pressed="false" aria-label="Vista posterior">
+            <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="6" y="4" width="12" height="16" rx="2"/>
+              <circle cx="12" cy="10" r="2.2"/>
+            </svg>
+            <span>Posterior</span>
+          </button>
+          <button type="button" class="dock-btn dock-view-btn" data-view="planta" aria-pressed="false" aria-label="Vista en planta superior">
+            <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="7.5"/>
+              <circle cx="12" cy="12" r="2.5"/>
+              <path d="M12 2.5v2M12 19.5v2"/>
+            </svg>
+            <span>Planta</span>
+          </button>
+        </div>
+
+        <span class="dock-divider" aria-hidden="true"></span>
+
+        <div class="dock-group" role="group" aria-label="Modos de inspección">
+          <button type="button" id="btn-etiquetas" class="dock-btn is-active" aria-pressed="true" aria-label="Mostrar u ocultar etiquetas técnicas">
+            <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M3 11.5 11.5 3H20v8.5L11.5 20 3 11.5Z"/>
+              <circle cx="15.5" cy="7.5" r="1.2" fill="currentColor"/>
+            </svg>
+            <span>Etiquetas</span>
+          </button>
+          <button type="button" id="btn-interior" class="dock-btn" aria-pressed="false" aria-label="Activar o desactivar modo interior transparente">
+            <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="4" y="4" width="16" height="16" rx="3" stroke-dasharray="3 2.5"/>
+              <rect x="8.5" y="8.5" width="7" height="7" rx="1"/>
+            </svg>
+            <span>Interior</span>
+          </button>
+          <button type="button" id="btn-giro" class="dock-btn" aria-pressed="false" aria-label="Activar o desactivar giro automático">
+            <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M21 12a9 9 0 1 1-2.64-6.36"/>
+              <path d="M21 3v5.5h-5.5"/>
+            </svg>
+            <span>Giro automático</span>
+          </button>
+          <button type="button" id="btn-fullscreen" class="dock-btn" aria-pressed="false" aria-label="Alternar pantalla completa">
+            <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M8 3H4v4M16 3h4v4M8 21H4v-4M16 21h4v-4"/>
+            </svg>
+            <span>Pantalla completa</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Indicador de carga con porcentaje -->
+      <div id="loader-overlay" class="loader-overlay" role="status" aria-live="polite">
+        <div class="loader-plate">
+          <span class="loader-kicker">BIBLIO-BOT · MODELO 3D</span>
+          <div class="loader-progress-row">
+            <span id="loader-status" class="loader-status">Cargando geometría…</span>
+            <span id="loader-percent" class="loader-percent">0%</span>
+          </div>
+          <div class="loader-track" aria-hidden="true">
+            <div id="loader-bar" class="loader-bar"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- CUERPO EDITORIAL TIPO LIBRO CON ÍNDICE MARCAPÁGINAS -->
+  <div class="book-layout">
+    <aside class="chapter-index" aria-label="Índice de capítulos">
+      <div class="chapter-index-inner">
+        <p class="index-heading">Índice</p>
+        <ol class="index-list">
+          <li>
+            <a class="chapter-index-link is-active" href="#portada" data-chapter-link="portada">
+              <span class="index-num">00</span>
+              <span class="index-label">Portada · Visor 3D</span>
+            </a>
+          </li>
+          <li>
+            <a class="chapter-index-link" href="#fase-1" data-chapter-link="fase-1">
+              <span class="index-num">I</span>
+              <span class="index-label">Diseño del prototipo</span>
+            </a>
+          </li>
+          <li>
+            <a class="chapter-index-link" href="#fase-2" data-chapter-link="fase-2">
+              <span class="index-num">II</span>
+              <span class="index-label">Análisis jurídico</span>
+            </a>
+          </li>
+          <li>
+            <a class="chapter-index-link" href="#fase-3" data-chapter-link="fase-3">
+              <span class="index-num">III</span>
+              <span class="index-label">Modelo 3D</span>
+            </a>
+          </li>
+        </ol>
+        <div class="index-meta">
+          <span>Derecho Empresarial e Informático</span>
+          <span>UGB · 2026</span>
+        </div>
+      </div>
+    </aside>
+
+    <main id="contenido-libro" class="book-main">
+      <!-- CAPÍTULO I: FASE I -->
+      <section id="fase-1" class="chapter" data-chapter="fase-1" aria-labelledby="titulo-fase-1">
+        <header class="chapter-header">
+          <div class="chapter-folio">
+            <span class="chapter-numeral">CAPÍTULO I</span>
+            <span class="chapter-rule" aria-hidden="true"></span>
+            <span class="chapter-tag">Fase I</span>
+          </div>
+          <h2 id="titulo-fase-1" class="chapter-title">Diseño del prototipo</h2>
+        </header>
+
+        <div class="intro-grid">
+          <div class="intro-prose">
+            <p class="lead-paragraph">
+              <strong>BIBLIO-BOT</strong> es un robot de servicio diseñado para operar en interiores dentro de bibliotecas universitarias, públicas y centros de documentación. Combina navegación autónoma segura, procesamiento de lenguaje natural y vinculación con el sistema de gestión bibliotecaria para acompañar a las personas usuarias en sus búsquedas y trámites cotidianos.
+            </p>
+            <blockquote class="editorial-quote">
+              <p>«Más libros, más posibilidades.»</p>
+              <footer>Lema institucional del prototipo BIBLIO-BOT</footer>
+            </blockquote>
+
+            <div class="context-blocks">
+              <article class="context-card">
+                <h3 class="subhead-sm">Sector de aplicación</h3>
+                <p>Educación: bibliotecas universitarias, bibliotecas públicas y centros de documentación. Operación exclusiva en espacios interiores con circulación controlada de personas.</p>
+              </article>
+              <article class="context-card">
+                <h3 class="subhead-sm">Problema que atiende</h3>
+                <p>En bibliotecas con alta afluencia, las personas usuarias suelen enfrentar dificultades para ubicar ejemplares específicos, esperas en consultas frecuentes sobre normativas o trámites y tiempos prolongados en el préstamo de materiales. BIBLIO-BOT apoya al personal bibliotecario en tareas repetitivas de orientación, localización y entrega segura, sin sustituir la supervisión humana.</p>
+              </article>
+            </div>
+          </div>
+
+          <aside class="spec-folio-card" aria-label="Ficha técnica de dimensiones y características">
+            <p class="spec-folio-kicker">Ficha de dimensiones</p>
+            <h3 class="spec-folio-name">BIBLIO-BOT</h3>
+            <dl class="spec-dl">
+              <div>
+                <dt>Altura total</dt>
+                <dd>1.35 m</dd>
+              </div>
+              <div>
+                <dt>Ancho</dt>
+                <dd>0.52 m</dd>
+              </div>
+              <div>
+                <dt>Profundidad</dt>
+                <dd>0.58 m</dd>
+              </div>
+              <div>
+                <dt>Peso estimado</dt>
+                <dd>35–45 kg</dd>
+              </div>
+              <div>
+                <dt>Entorno</dt>
+                <dd>Interiores</dd>
+              </div>
+              <div>
+                <dt>Sector</dt>
+                <dd>Educación</dd>
+              </div>
+              <div>
+                <dt>Acabado</dt>
+                <dd>Blanco cerámico satinado</dd>
+              </div>
+            </dl>
+          </aside>
+        </div>
+
+        <!-- Funciones F1-F4 como tarjetas -->
+        <div class="subsection">
+          <div class="subsection-head">
+            <h3 class="subsection-title">Funciones principales</h3>
+            <p class="subsection-lead">Cuatro funciones de servicio bibliotecario respaldadas por la capa transversal de seguridad y supervisión humana (S).</p>
+          </div>
+
+          <div class="functions-grid">
+            <article class="fn-card">
+              <div class="fn-card-top">
+                <span class="fn-badge">F1</span>
+                <button type="button" class="fn-inspect-btn" data-select-fn="F1">Ver en 3D →</button>
+              </div>
+              <h4>Búsqueda y localización de libros</h4>
+              <p>Consulta en tiempo real disponibilidad por título, autor o tema; indica sala, pasillo, estante y nivel, y acompaña físicamente al usuario hasta la estantería.</p>
+              <p class="fn-parts-line"><strong>Piezas:</strong> 1, 2, 3, 4, 5, 7, 10, 12, 13</p>
+            </article>
+
+            <article class="fn-card">
+              <div class="fn-card-top">
+                <span class="fn-badge">F2</span>
+                <button type="button" class="fn-inspect-btn" data-select-fn="F2">Ver en 3D →</button>
+              </div>
+              <h4>Recomendación de lecturas según intereses</h4>
+              <p>Sugiere bibliografía complementaria, novedades y títulos relacionados según la temática consultada o el área de estudio.</p>
+              <p class="fn-parts-line"><strong>Piezas:</strong> 3, 4, 13</p>
+            </article>
+
+            <article class="fn-card">
+              <div class="fn-card-top">
+                <span class="fn-badge">F3</span>
+                <button type="button" class="fn-inspect-btn" data-select-fn="F3">Ver en 3D →</button>
+              </div>
+              <h4>Provisión de información académica</h4>
+              <p>Responde consultas frecuentes: horarios, normativas de sala, recursos digitales, áreas temáticas y trámites.</p>
+              <p class="fn-parts-line"><strong>Piezas:</strong> 3, 4, 5, 13</p>
+            </article>
+
+            <article class="fn-card">
+              <div class="fn-card-top">
+                <span class="fn-badge">F4</span>
+                <button type="button" class="fn-inspect-btn" data-select-fn="F4">Ver en 3D →</button>
+              </div>
+              <h4>Facilitación del préstamo de materiales</h4>
+              <p>Lee el carné y la etiqueta del libro, verifica el estado del ejemplar y canaliza la validación hacia el punto de control bibliotecario.</p>
+              <p class="fn-parts-line"><strong>Piezas:</strong> 4, 6, 7, 8, 13</p>
+            </article>
+          </div>
+        </div>
+
+        <!-- Tecnologías -->
+        <div class="subsection">
+          <div class="subsection-head">
+            <h3 class="subsection-title">Tecnologías integradas</h3>
+          </div>
+          <ul class="tech-list">
+            <li>
+              <strong>Inteligencia artificial y recomendación:</strong> procesamiento de lenguaje natural para consultas escritas y habladas, junto con motor de recomendación mediante filtrado colaborativo y por contenido.
+            </li>
+            <li>
+              <strong>Percepción del entorno:</strong> sensor LiDAR 2D, sensores ultrasónicos e infrarrojos para mapeo, proximidad y prevención de colisiones o caídas.
+            </li>
+            <li>
+              <strong>Arquitectura de software:</strong> sistema operativo embebido con navegación SLAM, interfaz gráfica en pantalla táctil y API integrada con el sistema de gestión bibliotecaria.
+            </li>
+            <li>
+              <strong>Datos en red local segura:</strong> base de datos relacional para inventario, ubicación, disponibilidad, tendencias de búsqueda anónimas y bitácoras de operación.
+            </li>
+            <li>
+              <strong>Locomoción y seguimiento:</strong> controladores de motores para tracción diferencial, planificación automática de rutas y notificación de disponibilidad en tiempo real.
+            </li>
+          </ul>
+        </div>
+      </section>
+
+      <!-- CAPÍTULO II: FASE II -->
+      <section id="fase-2" class="chapter" data-chapter="fase-2" aria-labelledby="titulo-fase-2">
+        <header class="chapter-header">
+          <div class="chapter-folio">
+            <span class="chapter-numeral">CAPÍTULO II</span>
+            <span class="chapter-rule" aria-hidden="true"></span>
+            <span class="chapter-tag">Fase II</span>
+          </div>
+          <h2 id="titulo-fase-2" class="chapter-title">Análisis jurídico</h2>
+        </header>
+
+        <!-- Medidor visual de 3 niveles de riesgo marcando el 2 -->
+        <div class="risk-meter-card" aria-labelledby="titulo-riesgo">
+          <div class="risk-meter-header">
+            <div>
+              <p class="risk-kicker">Ley de Tecnologías Robóticas · D.L. N.° 340 (2025) · Art. 11 inc. 1 lit. b</p>
+              <h3 id="titulo-riesgo" class="risk-title">Clasificación de riesgo: Categoría 2 — Riesgo Intermedio</h3>
+            </div>
+            <span class="risk-pill">Nivel 2 de 3</span>
+          </div>
+
+          <div class="risk-gauge" role="img" aria-label="Medidor de tres niveles de riesgo robótico: Nivel 1 Riesgo Bajo, Nivel 2 Riesgo Intermedio seleccionado actualmente para BIBLIO-BOT, Nivel 3 Riesgo Alto">
+            <div class="risk-segment risk-segment--1">
+              <span class="risk-seg-num">Nivel 1</span>
+              <span class="risk-seg-label">Riesgo bajo</span>
+            </div>
+            <div class="risk-segment risk-segment--2 is-current">
+              <span class="risk-marker" aria-hidden="true">▼ BIBLIO-BOT</span>
+              <span class="risk-seg-num">Nivel 2 · Categoría 2</span>
+              <span class="risk-seg-label">Riesgo intermedio</span>
+            </div>
+            <div class="risk-segment risk-segment--3">
+              <span class="risk-seg-num">Nivel 3</span>
+              <span class="risk-seg-label">Riesgo alto</span>
+            </div>
+          </div>
+
+          <p class="risk-explanation">
+            Se encuadra en <strong>Categoría 2 — Riesgo Intermedio</strong> debido a su desplazamiento autónomo y transporte de libros en espacios con circulación de personas, con potencial moderado de daño y sin consecuencias graves o irreversibles.
+          </p>
+        </div>
+
+        <!-- Cumplimiento legal y Registro/Supervisión -->
+        <div class="legal-two-col">
+          <article class="legal-panel">
+            <h3 class="subhead-editorial">Cumplimiento legal</h3>
+            <p>
+              <strong>Ley de Tecnologías Robóticas (D.L. N.° 340, 2025).</strong> Conforme al <em>Art. 4</em>, BIBLIO-BOT queda comprendido en su ámbito de aplicación por:
+            </p>
+            <ul class="editorial-list">
+              <li><strong>Lit. a)</strong> Operación de tecnologías robóticas en espacios de acceso público (bibliotecas públicas y universitarias).</li>
+              <li><strong>Lit. b)</strong> Tecnologías destinadas a interactuar directamente con personas en actividades de servicios.</li>
+            </ul>
+            <p>
+              Rigen los principios de <strong>primacía humana y seguridad física</strong> (<em>Art. 6</em>), <strong>diligencia debida, trazabilidad y contingencias</strong> (<em>Art. 13</em>) y la adopción de <strong>medidas de seguridad según la categoría</strong> (<em>Art. 14</em>).
+            </p>
+            <p class="legal-note">
+              <strong>Otras leyes aplicables (Art. 21 LRT):</strong> Ley de Ciberseguridad y Seguridad de la Información; Ley de Fomento a Inteligencia Artificial y Tecnologías; Ley de Procedimientos Administrativos; y Ley Especial contra los Delitos Informáticos y Conexos.
+            </p>
+          </article>
+
+          <article class="legal-panel">
+            <h3 class="subhead-editorial">Registro y supervisión</h3>
+            <p>
+              La autoridad competente es la <strong>Agencia Nacional de Inteligencia Artificial (ANIA)</strong>, a través de su <strong>División de Robótica</strong> (<em>Arts. 7 y 8</em>).
+            </p>
+            <ol class="legal-steps">
+              <li>
+                <strong>Solicitud de clasificación (Art. 12):</strong> quien diseñe, desarrolle o fabrique el robot debe solicitar a la ANIA la clasificación formal de sus operaciones.
+              </li>
+              <li>
+                <strong>Permisos previos (Art. 16):</strong> antes de implementar el prototipo en la biblioteca, se obtienen los permisos aplicables ante la autoridad.
+              </li>
+              <li>
+                <strong>Fiscalización continua (Art. 17):</strong> la ANIA ejerce facultades de fiscalización y notifica cualquier incumplimiento detectado durante la operación.
+              </li>
+            </ol>
+          </article>
+        </div>
+
+        <!-- Protección de datos y Medidas de seguridad -->
+        <div class="legal-two-col">
+          <article class="legal-panel">
+            <h3 class="subhead-editorial">Protección de datos personales</h3>
+            <p>
+              En observancia de la <strong>Ley para la Protección de Datos Personales (D.L. N.° 144)</strong>, el tratamiento observa los principios de <strong>minimización y finalidad</strong> (<em>Art. 5</em>), <strong>consentimiento</strong> (<em>Arts. 26–27</em>), <strong>aviso de privacidad</strong> (<em>Art. 24</em>) y <strong>notificación de vulneraciones</strong> a la Agencia de Ciberseguridad del Estado, la FGR y los titulares en un plazo máximo de <strong>72 horas</strong> (<em>Art. 25</em>).
+            </p>
+            <ul class="editorial-list">
+              <li>Recopilación mínima: identificador institucional para préstamos y preferencias para recomendaciones.</li>
+              <li>Control de acceso restringido únicamente a personal autorizado.</li>
+              <li>Autenticación robusta y cifrado en red local segura.</li>
+              <li>Plazos definidos de conservación y eliminación de datos.</li>
+              <li>Información clara y accesible a las personas usuarias (sin reconocimiento facial ni almacenamiento de video en la cámara RGB).</li>
+            </ul>
+          </article>
+
+          <article class="legal-panel">
+            <h3 class="subhead-editorial">Medidas de seguridad (Función S)</h3>
+            <p>
+              Para dar cumplimiento efectivo a los <em>Arts. 6, 13 y 14</em> de la LRT, la arquitectura integra controles físicos y lógicos orientados a la <strong>seguridad y supervisión humana</strong>:
+            </p>
+            <ul class="editorial-list">
+              <li>Detección de obstáculos en 360° (LiDAR 2D láser clase 1, cámara RGB y 8 sensores ultrasónicos + IR) y sensores IR de piso contra desniveles.</li>
+              <li>Velocidad controlada y estabilidad garantizada por base motriz con tracción diferencial y bajo centro de gravedad.</li>
+              <li>Botón físico de parada de emergencia tipo hongo rojo con enclavamiento en la parte posterior para detención inmediata por personal o usuarios.</li>
+              <li>Carcasa de ABS/policarbonato ignífugo de bordes redondeados y batería de litio con BMS y protección de carga.</li>
+            </ul>
+            <button type="button" class="inline-action-btn" data-select-fn="S">Resaltar piezas de seguridad (S) en el visor 3D →</button>
+          </article>
+        </div>
+
+        <!-- Plan de contingencia como tabla -->
+        <div class="subsection">
+          <div class="subsection-head">
+            <h3 class="subsection-title">Plan de contingencia</h3>
+            <p class="subsection-lead">Protocolo de respuesta inmediata ante incidentes operativos, físicos o de seguridad de la información (Art. 13 LRT).</p>
+          </div>
+          <div class="table-wrap">
+            <table class="editorial-table">
+              <thead>
+                <tr>
+                  <th scope="col">Situación</th>
+                  <th scope="col">Medida</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><strong>Falla en sensores o navegación</strong></td>
+                  <td>Detener desplazamientos, desactivar navegación autónoma y solicitar revisión técnica.</td>
+                </tr>
+                <tr>
+                  <td><strong>Colisión con una persona u objeto</strong></td>
+                  <td>Suspender el funcionamiento, asegurar el área, atender a los afectados y registrar el incidente.</td>
+                </tr>
+                <tr>
+                  <td><strong>Falla en el sistema o programación</strong></td>
+                  <td>Suspender la función afectada, notificar al personal técnico y usar procedimientos manuales.</td>
+                </tr>
+                <tr>
+                  <td><strong>Ataque informático o acceso no autorizado</strong></td>
+                  <td>Desconectar de la red, bloquear accesos comprometidos y verificar la integridad de la información.</td>
+                </tr>
+                <tr>
+                  <td><strong>Interrupción eléctrica o de conexión</strong></td>
+                  <td>Detener operaciones de forma segura y pasar a los procedimientos tradicionales.</td>
+                </tr>
+                <tr>
+                  <td><strong>Pérdida o alteración de información</strong></td>
+                  <td>Recuperar desde copias de respaldo y verificar los registros restaurados.</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- CAPÍTULO III: FASE III -->
+      <section id="fase-3" class="chapter" data-chapter="fase-3" aria-labelledby="titulo-fase-3">
+        <header class="chapter-header">
+          <div class="chapter-folio">
+            <span class="chapter-numeral">CAPÍTULO III</span>
+            <span class="chapter-rule" aria-hidden="true"></span>
+            <span class="chapter-tag">Fase III</span>
+          </div>
+          <h2 id="titulo-fase-3" class="chapter-title">Modelo 3D y catálogo de componentes</h2>
+        </header>
+
+        <p class="lead-paragraph">
+          El desglose oficial reúne las 15 piezas que conforman a BIBLIO-BOT, indicando su función en el diseño, el material o tipo previsto y las funciones del servicio en las que interviene. Seleccione cualquier fila para ubicarla directamente en el visor interactivo superior.
+        </p>
+
+        <div class="table-wrap">
+          <table class="editorial-table parts-table">
+            <thead>
+              <tr>
+                <th scope="col" class="col-num">N.°</th>
+                <th scope="col">Pieza</th>
+                <th scope="col">Función en el diseño</th>
+                <th scope="col">Material / tipo previsto</th>
+                <th scope="col" class="col-fns">Funciones</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr data-select-part="1" tabindex="0" role="button" aria-label="Ubicar pieza 1: Sensor LiDAR 2D en el visor 3D">
+                <td class="col-num">1</td>
+                <td><strong>Sensor LiDAR 2D</strong></td>
+                <td>Mapeo del entorno (SLAM) y detección de obstáculos en 360° para navegar entre estanterías</td>
+                <td>LiDAR 2D giratorio, láser clase 1; carcasa de policarbonato</td>
+                <td class="col-fns"><span class="fn-pill">F1</span><span class="fn-pill fn-pill--s">S</span></td>
+              </tr>
+              <tr data-select-part="2" tabindex="0" role="button" aria-label="Ubicar pieza 2: Cámara RGB en el visor 3D">
+                <td class="col-num">2</td>
+                <td><strong>Cámara RGB</strong></td>
+                <td>Apoyo visual a la navegación y detección de personas y obstáculos; sin reconocimiento facial ni almacenamiento de video</td>
+                <td>Módulo de cámara RGB gran angular</td>
+                <td class="col-fns"><span class="fn-pill">F1</span><span class="fn-pill fn-pill--s">S</span></td>
+              </tr>
+              <tr data-select-part="3" tabindex="0" role="button" aria-label="Ubicar pieza 3: Micrófonos direccionales en el visor 3D">
+                <td class="col-num">3</td>
+                <td><strong>Micrófonos direccionales</strong></td>
+                <td>Captan las consultas por voz para el procesamiento de lenguaje natural</td>
+                <td>Arreglo de micrófonos MEMS con cancelación de ruido</td>
+                <td class="col-fns"><span class="fn-pill">F1</span><span class="fn-pill">F2</span><span class="fn-pill">F3</span></td>
+              </tr>
+              <tr data-select-part="4" tabindex="0" role="button" aria-label="Ubicar pieza 4: Pantalla táctil en el visor 3D">
+                <td class="col-num">4</td>
+                <td><strong>Pantalla táctil (interfaz de usuario)</strong></td>
+                <td>Interfaz para buscar libros, solicitar préstamos, consultar y ver recomendaciones</td>
+                <td>Panel táctil capacitivo de 15.6" con vidrio templado</td>
+                <td class="col-fns"><span class="fn-pill">F1</span><span class="fn-pill">F2</span><span class="fn-pill">F3</span><span class="fn-pill">F4</span></td>
+              </tr>
+              <tr data-select-part="5" tabindex="0" role="button" aria-label="Ubicar pieza 5: Altavoces integrados en el visor 3D">
+                <td class="col-num">5</td>
+                <td><strong>Altavoces integrados</strong></td>
+                <td>Respuestas por voz y avisos audibles</td>
+                <td>Altavoces de rango completo de 3 W</td>
+                <td class="col-fns"><span class="fn-pill">F1</span><span class="fn-pill">F3</span></td>
+              </tr>
+              <tr data-select-part="6" tabindex="0" role="button" aria-label="Ubicar pieza 6: Escáner QR / código de barras en el visor 3D">
+                <td class="col-num">6</td>
+                <td><strong>Escáner QR / código de barras</strong></td>
+                <td>Lee el carné institucional y la etiqueta del libro para gestionar el préstamo</td>
+                <td>Lector óptico 1D/2D</td>
+                <td class="col-fns"><span class="fn-pill">F4</span></td>
+              </tr>
+              <tr data-select-part="7" tabindex="0" role="button" aria-label="Ubicar pieza 7: Compartimento / bandeja segura en el visor 3D">
+                <td class="col-num">7</td>
+                <td><strong>Compartimento / bandeja segura</strong></td>
+                <td>Traslada y entrega ejemplares solicitados sin riesgo de caída</td>
+                <td>Bandeja de ABS con bordes elevados y antideslizante</td>
+                <td class="col-fns"><span class="fn-pill">F1</span><span class="fn-pill">F4</span></td>
+              </tr>
+              <tr data-select-part="8" tabindex="0" role="button" aria-label="Ubicar pieza 8: Antenas RFID en el visor 3D">
+                <td class="col-num">8</td>
+                <td><strong>Antenas RFID (lectura y seguridad)</strong></td>
+                <td>Leen las etiquetas RFID de los libros y verifican el estado del ejemplar</td>
+                <td>Antenas RFID UHF integradas en el marco del compartimento</td>
+                <td class="col-fns"><span class="fn-pill">F4</span></td>
+              </tr>
+              <tr data-select-part="9" tabindex="0" role="button" aria-label="Ubicar pieza 9: Carcasa / cuerpo principal en el visor 3D">
+                <td class="col-num">9</td>
+                <td><strong>Carcasa / cuerpo principal</strong></td>
+                <td>Protege los componentes internos; diseño vertical con bordes redondeados</td>
+                <td>ABS/policarbonato ignífugo de alta resistencia</td>
+                <td class="col-fns"><span class="fn-pill fn-pill--s">S</span></td>
+              </tr>
+              <tr data-select-part="10" tabindex="0" role="button" aria-label="Ubicar pieza 10: Sensores ultrasónicos e infrarrojos en el visor 3D">
+                <td class="col-num">10</td>
+                <td><strong>Sensores ultrasónicos e infrarrojos</strong></td>
+                <td>Detección de proximidad alrededor de la base para evitar colisiones</td>
+                <td>8 sensores ultrasónicos + IR</td>
+                <td class="col-fns"><span class="fn-pill">F1</span><span class="fn-pill fn-pill--s">S</span></td>
+              </tr>
+              <tr data-select-part="11" tabindex="0" role="button" aria-label="Ubicar pieza 11: Sensores de detección de desniveles en el visor 3D">
+                <td class="col-num">11</td>
+                <td><strong>Sensores de detección de desniveles</strong></td>
+                <td>Detectan escalones o bordes para evitar caídas del robot</td>
+                <td>Sensores IR de piso (anti-caídas)</td>
+                <td class="col-fns"><span class="fn-pill fn-pill--s">S</span></td>
+              </tr>
+              <tr data-select-part="12" tabindex="0" role="button" aria-label="Ubicar pieza 12: Base motriz con tracción diferencial en el visor 3D">
+                <td class="col-num">12</td>
+                <td><strong>Base motriz con tracción diferencial</strong></td>
+                <td>Desplazamiento estable y silencioso con bajo centro de gravedad</td>
+                <td>2 motores eléctricos con controlador + ruedas de goma y ruedas locas</td>
+                <td class="col-fns"><span class="fn-pill">F1</span><span class="fn-pill fn-pill--s">S</span></td>
+              </tr>
+              <tr data-select-part="13" tabindex="0" role="button" aria-label="Ubicar pieza 13: Unidad de cómputo y conectividad en el visor 3D">
+                <td class="col-num">13</td>
+                <td>
+                  <strong>Unidad de cómputo y conectividad</strong>
+                  <span class="table-internal-tag">Componente interno</span>
+                </td>
+                <td>Ejecuta PLN, recomendaciones, SLAM y la API con el sistema de gestión bibliotecaria por red local segura</td>
+                <td>Computadora embarcada con IA + Wi-Fi cifrado</td>
+                <td class="col-fns"><span class="fn-pill">F1</span><span class="fn-pill">F2</span><span class="fn-pill">F3</span><span class="fn-pill">F4</span></td>
+              </tr>
+              <tr data-select-part="14" tabindex="0" role="button" aria-label="Ubicar pieza 14: Batería y sistema de energía en el visor 3D">
+                <td class="col-num">14</td>
+                <td>
+                  <strong>Batería y sistema de energía</strong>
+                  <span class="table-internal-tag">Componente interno</span>
+                </td>
+                <td>Alimenta el robot durante la jornada; protección de carga</td>
+                <td>Batería de litio con BMS</td>
+                <td class="col-fns"><span class="fn-pill fn-pill--s">S</span></td>
+              </tr>
+              <tr data-select-part="15" tabindex="0" role="button" aria-label="Ubicar pieza 15: Botón de parada de emergencia en el visor 3D">
+                <td class="col-num">15</td>
+                <td><strong>Botón de parada de emergencia</strong></td>
+                <td>Detiene de inmediato el robot (supervisión humana)</td>
+                <td>Pulsador tipo hongo rojo con enclavamiento</td>
+                <td class="col-fns"><span class="fn-pill fn-pill--s">S</span></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <aside class="model-credit-note" aria-label="Nota sobre la elaboración del modelo 3D">
+          <p class="credit-kicker">Nota de elaboración del modelo 3D</p>
+          <p>
+            El modelo tridimensional de <strong>BIBLIO-BOT</strong> fue elaborado por el equipo de trabajo con apoyo de herramientas de inteligencia artificial (<strong>Meshy</strong>) a partir del diseño conceptual y ajustado posteriormente en <strong>Blender</strong>. Para su presentación web interactiva se exportó en formato GLB con compresión Meshopt, escalado a su altura real de 1.35 m, incorporando la representación interna de cómputo y energía y el pulsador posterior de parada de emergencia.
+          </p>
+        </aside>
+      </section>
+    </main>
+  </div>
+
+  <!-- PIE DE PÁGINA / COLOFÓN -->
+  <footer class="book-colophon">
+    <div class="colophon-inner">
+      <div class="colophon-brand">
+        <p class="colophon-kicker">Universidad Gerardo Barrios</p>
+        <h2 class="colophon-title">BIBLIO-BOT</h2>
+        <p class="colophon-course">
+          Asignatura: <strong>Derecho Empresarial e Informático</strong><br>
+          Parcial – Bloque 3: «Robótica aplicada al derecho salvadoreño»
+        </p>
+      </div>
+      <div class="colophon-details">
+        <p><strong>Docente:</strong> Licda. Paola Cristina Ferrufino Flores</p>
+        <p>
+          <strong>Integrantes:</strong>
+          Blanca Yulissa Argueta Martínez · Edith Saraí Claros Sorto · Ivette Azucena Mendiola Requeno · Ximena Letizia Moreno Díaz · Camila Yaneli Romero Calderón
+        </p>
+        <p class="colophon-date">San Miguel, 13 de diciembre de 2026</p>
+      </div>
+    </div>
+  </footer>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
